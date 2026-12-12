@@ -8,13 +8,39 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/v1")
 public class MainController {
-	
 	/**
-	 * curl -i -u user:<<password from console>> http://localhost:8080/v1/hello
+	 * BASIC END TO END FLOW
+	 * 
+	 * HTTP Request -----> Authorization: Basic credentials
+	 * 		|
+	 * DelegatingFilterProxy
+	 * 		|
+	 * FilterChainProxy
+	 * 		|
+	 * BasicAuthenticationFilter -----> Extracts username and password
+	 * 		| 
+	 * AuthenticationManager -----> Delegates authentication
+	 * 		|
+	 * AuthenticationProvider -----> Validates credentials using UserDetailsService and PasswordEncoder
+	 * 		|
+	 * Authentication successful 
+	 * 		|
+	 * SecurityContextHolder -----> Stores authenticated user information
+	 * 		|
+	 * AuthorizationFilter -----> Checks whether the user is allowed to access the endpoint
+	 * 		|
+	 * HelloController
+	 * 		|
+	 * Returns API response
 	 * */
 	@GetMapping("/hello")
-	public void sayHello() {
-		System.out.println("hello .....");
-	}
+    public String hello() {
+        return "Hello! You are authenticated.";
+    }
+
+    @GetMapping("/public/hello")
+    public String publicHello() {
+        return "Hello! This is a public API.";
+    }
 
 }
