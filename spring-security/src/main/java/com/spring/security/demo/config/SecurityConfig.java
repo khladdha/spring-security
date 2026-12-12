@@ -2,6 +2,10 @@ package com.spring.security.demo.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.AuthenticationProvider;
+import org.springframework.security.authentication.ProviderManager;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -17,60 +21,71 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 
 import com.spring.security.demo.customfilter.CustomAuthenticationEntryPoint;
 import com.spring.security.demo.customfilter.CustomLoggingFilter;
-
+/**
+*
+*	First, the CsrfFilter is invoked to protect against CSRF attacks.
+*	Second, the authentication filters are invoked to authenticate the request.
+*	Third, the AuthorizationFilter is invoked to authorize the request.
+*
+*/
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
+
 	/**
-	 *
-	 *	First, the CsrfFilter is invoked to protect against CSRF attacks.
-	 *	Second, the authentication filters are invoked to authenticate the request.
-	 *	Third, the AuthorizationFilter is invoked to authorize the request.
-	 *
+	 * custom username/password login using AuthenticationManager
+	 * In this example validation is happening after the request reaches controller 
 	 */
-	
-	private final CustomLoggingFilter customLoggingFilter;
-	private final CustomAuthenticationEntryPoint entryPoint;
-
-    public SecurityConfig(CustomLoggingFilter customLoggingFilter, CustomAuthenticationEntryPoint entryPoint) {
-        this.customLoggingFilter = customLoggingFilter;
-        this.entryPoint = entryPoint;
-    }
-
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http)
+            throws Exception {
 
         http
-            .csrf(Customizer.withDefaults()) //Enables CSRF protection
-
-            //.httpBasic(Customizer.withDefaults()) //Enables HTTP Basic authentication
-            .httpBasic(basic -> basic.authenticationEntryPoint(entryPoint))
-
-            .formLogin(Customizer.withDefaults()) //Enables form-based login
-
-            .authorizeHttpRequests(
-            		authorize -> authorize.requestMatchers("/v1/public/**").permitAll() //Allows access without authentication
-            								.anyRequest().authenticated() //Requires authentication
-            )
-            .addFilterBefore( customLoggingFilter, UsernamePasswordAuthenticationFilter.class);
+            .csrf(csrf -> csrf.disable())
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers("/v1/login").permitAll()
+                .anyRequest().authenticated()
+            );
 
         return http.build();
     }
 
+    // Password encoder
     @Bean
-    public UserDetailsService userDetailsService() { //Provides user details
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+
+    // User details service
+    @Bean
+    public UserDetailsService userDetailsService(
+            PasswordEncoder passwordEncoder) {
 
         UserDetails user = User.builder()
                 .username("kalpesh")
-                .password(passwordEncoder().encode("password123"))
+                .password(passwordEncoder.encode("password123"))
                 .roles("USER")
                 .build();
 
         return new InMemoryUserDetailsManager(user);
     }
 
+    // Authentication provider
     @Bean
-    public PasswordEncoder passwordEncoder() { //Encodes and verifies passwords
-        return PasswordEncoderFactories.createDelegatingPasswordEncoder();
+    public AuthenticationProvider authenticationProvider( UserDetailsService userDetailsService, PasswordEncoder passwordEncoder) {
+
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
+
+        provider.setPasswordEncoder(passwordEncoder);
+
+        return provider;
+    }
+
+    // Authentication manager
+    @Bean
+    public AuthenticationManager authenticationManager(
+            AuthenticationProvider authenticationProvider) {
+
+        return new ProviderManager(authenticationProvider);
     }
 }
